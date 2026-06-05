@@ -1,0 +1,147 @@
+# application.yml
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  ai:
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY:}
+      chat:
+        options:
+          # turbo 响应更快；更强推理可改 qwen-plus；微调后改 agent.llm.model
+          model: qwen-turbo
+          temperature: 0.0
+      embedding:
+        options:
+          model: text-embedding-v3
+    dashvector:
+      api-key: ${DASHVECTOR_API_KEY:}
+      endpoint: ${DASHVECTOR_ENDPOINT:}
+
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5672
+    username: guest
+    password: guest
+    # 生产者 Confirm：消息到达 exchange 后回调
+    publisher-confirm-type: correlated
+    # 不可路由消息退回（配合 template.mandatory=true）
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 10
+        acknowledge-mode: manual
+        # 默认 requeue-rejected=false，配合死信队列使用
+        default-requeue-rejected: false
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/test1?characterEncoding=utf-8&useSSL=false
+    username: root
+    password: root
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      timeout: 3000ms
+  cache:
+    type: redis
+
+agent:
+  knowledge:
+    path: file:./knowledge/knowledge.txt
+    reload-on-search: false
+  memory:
+    max-messages: 20
+    ttl-hours: 72
+  dashvector:
+    # 默认开启；未配置 DASHVECTOR_API_KEY/ENDPOINT 时自动回退为纯关键词
+    enabled: true
+    api-key: ${DASHVECTOR_API_KEY:}
+    endpoint: ${DASHVECTOR_ENDPOINT:}
+    collection-name: agent-knowledge
+    dimension: 1024
+    top-k: 3
+    # 最低余弦相似度（非距离！DashVector score 是距离，代码内转为 1-score 再比较）
+    similarity-threshold: 0.4
+  cache:
+    rag-enabled: true
+    chat-enabled: true
+    ttl-hours: 24
+  rag:
+    hybrid-enabled: true
+    strict-keyword-only: true
+    metrics-enabled: true
+    metrics-retention-days: 30
+    metrics-latency-sample-size: 1000
+    sla-min-hit-rate-percent: 85.0
+    sla-max-p95-latency-ms: 500
+  chat:
+    fast-knowledge-enabled: true
+    tool-routing-enabled: true
+    strict-knowledge-accuracy: true
+  llm:
+    # temperature=0 降低随机性；DashScope 微调完成后在此填写 model ID
+    model: ${AGENT_LLM_MODEL:}
+    temperature: 0.0
+    top-p: 0.85
+    intent-temperature: 0.0
+  intent:
+    llm-enabled: true
+    model: qwen-turbo
+    fallback-regex-enabled: true
+    cache-enabled: true
+  loop:
+    # 规划-反思闭环每次 3+ 次 LLM，耗时长；默认关闭以保证响应速度
+    enabled: false
+    # 思考模式下反思重试次数（准确性优先，可较慢）
+    max-iterations: 3
+  workorder:
+    mq:
+      max-consume-retries: 3
+      publish-confirm-timeout-seconds: 5
+  jwt:
+    secret: ${JWT_SECRET:please-change-this-jwt-secret-key-at-least-32-chars}
+    access-token-expiration-seconds: 900
+    refresh-token-expiration-seconds: 604800
+    refresh-cookie-enabled: true
+    refresh-cookie-name: refresh_token
+    refresh-cookie-secure: false
+    refresh-cookie-same-site: Lax
+    refresh-cookie-path: /api/auth
+    access-blacklist-enabled: true
+  trace:
+    enabled: true
+    log-enabled: true
+    db-enabled: true
+    langfuse-enabled: false
+    langfuse-host: ${LANGFUSE_HOST:https://cloud.langfuse.com}
+    langfuse-public-key: ${LANGFUSE_PUBLIC_KEY:}
+    langfuse-secret-key: ${LANGFUSE_SECRET_KEY:}
+    max-payload-length: 2000
+
+logging:
+  level:
+    AGENT_TRACE: INFO
+
+resilience4j:
+  retry:
+    instances:
+      chatRetry:
+        max-attempts: 3
+        wait-duration: 1s
+        exponential-backoff-multiplier: 2
+  circuitbreaker:
+    instances:
+      chatRetry:
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s

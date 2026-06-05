@@ -1,0 +1,52 @@
+[
+  {
+    "id": "invoice",
+    "question": "怎么开发票呀？",
+    "mustContain": ["我的订单", "电子普通发票"]
+  },
+  {
+    "id": "return-policy",
+    "question": "七天无理由退货有什么要求？",
+    "mustContain": ["7天无理由", "原包装"]
+  },
+  {
+    "id": "refund-time",
+    "question": "退款多久能到账？",
+    "mustContain": ["3-5个工作日"]
+  },
+  {
+    "id": "express",
+    "question": "退货用什么快递寄回？",
+    "mustContain": ["顺丰"]
+  },
+  {
+    "id": "warranty",
+    "question": "手机保修多久？",
+    "mustContain": ["保修1年"]
+  },
+  {
+    "id": "shipping-time",
+    "question": "下单后几天发货？",
+    "mustContain": ["48小时"]
+  },
+  {
+    "id": "cancel-order",
+    "question": "订单不想要了怎么取消？",
+    "mustContain": ["未发货"]
+  },
+  {
+    "id": "human-service",
+    "question": "怎么转人工客服？",
+    "mustContain": ["转人工"]
+  },
+  {
+    "id": "freight",
+    "question": "质量问题退货谁付运费？",
+    "mustContain": ["平台承担"]
+  },
+  {
+    "id": "price-protect",
+    "question": "买贵了能退差价吗？",
+    "mustContain": ["价保"]
+  }
+]

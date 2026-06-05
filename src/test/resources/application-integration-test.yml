@@ -1,0 +1,31 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+  ai:
+    dashscope:
+      #integration-test-key
+      api-key: sk-328fdfb949b74457be455e3c21afef99
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  cache:
+    type: none
+
+agent:
+  dashvector:
+    enabled: false
+  cache:
+    rag-enabled: false
+    chat-enabled: false
+  jwt:
+    secret: integration-test-jwt-secret-key-32chars-min
+  trace:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.example.agent: INFO
