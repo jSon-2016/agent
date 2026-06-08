@@ -69,24 +69,45 @@ export function ChatPanel({
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', text: trimmed };
     setMessages((m) => [...m, userMsg]);
     setLoading(true);
+    const assistantId = crypto.randomUUID();
+    setMessages((m) => [...m, { id: assistantId, role: 'assistant', text: '' }]);
     try {
-      const res = await api.chat(settings, {
-        userId: settings.userId,
-        conversationId,
-        message: trimmed,
-        thinkMode: settings.thinkMode,
-      });
-      setMessages((m) => [
-        ...m,
-        { id: crypto.randomUUID(), role: 'assistant', text: res.data },
-      ]);
+      await api.chatStream(
+        settings,
+        {
+          userId: settings.userId,
+          conversationId,
+          message: trimmed,
+          thinkMode: settings.thinkMode,
+        },
+        {
+          onDelta: (chunk) => {
+            setMessages((m) =>
+              m.map((msg) =>
+                msg.id === assistantId ? { ...msg, text: msg.text + chunk } : msg
+              )
+            );
+          },
+          onError: (message) => {
+            setMessages((m) =>
+              m.map((msg) =>
+                msg.id === assistantId
+                  ? { ...msg, text: msg.text || `⚠ ${message}` }
+                  : msg
+              )
+            );
+            setError(message);
+          },
+        }
+      );
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : '请求失败';
       setError(msg);
-      setMessages((m) => [
-        ...m,
-        { id: crypto.randomUUID(), role: 'assistant', text: `⚠ ${msg}` },
-      ]);
+      setMessages((m) =>
+        m.map((item) =>
+          item.id === assistantId ? { ...item, text: item.text || `⚠ ${msg}` } : item
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -212,10 +233,15 @@ export function ChatPanel({
         {messages.map((m) => (
           <div key={m.id} className={`bubble ${m.role}`}>
             <span className="bubble-label">{m.role === 'user' ? '你' : '小智'}</span>
-            <div className="bubble-text">{m.text}</div>
+            <div className="bubble-text">
+              {m.text}
+              {loading && m.role === 'assistant' && m.text === '' && (
+                <span className="typing-cursor">▍</span>
+              )}
+            </div>
           </div>
         ))}
-        {loading && (
+        {loading && messages[messages.length - 1]?.role !== 'assistant' && (
           <div className="bubble assistant">
             <span className="bubble-label">小智</span>
             <div className="bubble-text typing">

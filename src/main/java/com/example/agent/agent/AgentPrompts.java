@@ -4,7 +4,9 @@ package com.example.agent.agent;
  * Agent 各阶段系统提示词常量。
  * <p>
  * 包含执行者（Executor）、规划器（Planner）、反思器（Reflector）三类角色的
- * System Prompt 文本，供 {@link com.example.agent.service.ReflectiveAgentService} 调用。
+ * System Prompt 文本，供 {@link com.example.agent.multiagent.PlannerAgent}、
+ * {@link com.example.agent.multiagent.ExecutorAgent}、
+ * {@link com.example.agent.multiagent.ReflectorAgent} 调用。
  * </p>
  */
 public final class AgentPrompts {

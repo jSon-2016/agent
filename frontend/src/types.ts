@@ -22,6 +22,20 @@ export interface ChatRequest {
   thinkMode?: boolean;
 }
 
+/** SSE 流式对话事件（POST /api/agent/chat/stream） */
+export interface ChatStreamPayload {
+  type: 'meta' | 'delta' | 'done' | 'error';
+  path?: string;
+  content?: string;
+}
+
+export interface ChatStreamHandlers {
+  onMeta?: (payload: ChatStreamPayload) => void;
+  onDelta: (text: string) => void;
+  onDone?: (payload: ChatStreamPayload) => void;
+  onError?: (message: string) => void;
+}
+
 /**
  * 工单提交请求，对应 POST /api/agent/workorder/test-send。
  */

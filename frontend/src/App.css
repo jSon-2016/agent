@@ -379,6 +379,19 @@ body {
   animation: pulse 1.2s ease infinite;
 }
 
+.typing-cursor {
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--accent);
+  animation: blink 0.8s step-end infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.5;

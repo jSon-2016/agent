@@ -8,6 +8,8 @@ import type {
   AgentTraceRecord,
   AppSettings,
   ChatRequest,
+  ChatStreamHandlers,
+  ChatStreamPayload,
   ConversationListResponse,
   ConversationSummary,
   IntentClassifyResponse,
@@ -184,6 +186,109 @@ export const api = {
         thinkMode: req.thinkMode ?? settings.thinkMode,
       }),
     });
+  },
+
+  /**
+   * 流式对话（SSE），逐段回调 delta；失败时抛出 ApiError。
+   */
+  async chatStream(
+    settings: AppSettings,
+    req: ChatRequest,
+    handlers: ChatStreamHandlers,
+    retried = false
+  ): Promise<void> {
+    const base = settings.baseUrl.replace(/\/$/, '');
+    const url = `${base}/api/agent/chat/stream`;
+    const res = await fetch(url, {
+      ...AUTH_FETCH_INIT,
+      method: 'POST',
+      headers: {
+        ...headers(settings),
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({
+        userId: settings.userId,
+        conversationId: req.conversationId ?? settings.conversationId,
+        message: req.message,
+        thinkMode: req.thinkMode ?? settings.thinkMode,
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = res.statusText;
+      try {
+        const body = JSON.parse(text) as AgentResponse;
+        if (body.data) msg = body.data;
+      } catch {
+        if (text) msg = text;
+      }
+
+      if ((res.status === 401 || res.status === 403) && !retried) {
+        const refreshed = await authSession.tryRefreshTokens();
+        if (refreshed) {
+          const latest = authSession.getSettings() ?? settings;
+          return api.chatStream(latest, req, handlers, true);
+        }
+      }
+
+      if (res.status === 401 || res.status === 403) {
+        authSession.notify({
+          hadToken: !!settings.accessToken?.trim(),
+          message: msg || '请先登录',
+        });
+      }
+      throw new ApiError(msg || `HTTP ${res.status}`, res.status);
+    }
+
+    if (!res.body) {
+      throw new ApiError('流式响应为空');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    const processEvent = (raw: string) => {
+      const lines = raw.split('\n');
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const json = line.slice(5).trim();
+        if (!json) continue;
+        let payload: ChatStreamPayload;
+        try {
+          payload = JSON.parse(json) as ChatStreamPayload;
+        } catch {
+          continue;
+        }
+        switch (payload.type) {
+          case 'meta':
+            handlers.onMeta?.(payload);
+            break;
+          case 'delta':
+            if (payload.content) handlers.onDelta(payload.content);
+            break;
+          case 'done':
+            handlers.onDone?.(payload);
+            break;
+          case 'error':
+            handlers.onError?.(payload.content || '流式输出失败');
+            break;
+        }
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() ?? '';
+      for (const part of parts) {
+        if (part.trim()) processEvent(part);
+      }
+    }
+    if (buffer.trim()) processEvent(buffer);
   },
 
   listConversations(settings: AppSettings) {

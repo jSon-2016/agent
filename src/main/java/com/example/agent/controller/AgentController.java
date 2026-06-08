@@ -5,12 +5,16 @@ import com.example.agent.dto.AgentModeResponse;
 import com.example.agent.dto.AgentResponse;
 import com.example.agent.dto.ChatRequest;
 import com.example.agent.security.SecurityUtils;
+import com.example.agent.service.AgentChatStreamService;
 import com.example.agent.service.ConversationService;
 import com.example.agent.service.QwenChatService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 
 /**
  * 智能体 REST 控制器。
@@ -26,6 +30,9 @@ public class AgentController {
     /** 通义千问对话服务，负责调用大模型并管理工具调用 */
     @Autowired
     private QwenChatService qwenChatService;
+
+    @Autowired
+    private AgentChatStreamService agentChatStreamService;
 
     /** 生产级会话：UUID 归属校验 */
     @Autowired
@@ -65,6 +72,18 @@ public class AgentController {
         boolean thinkMode = Boolean.TRUE.equals(request.getThinkMode());
         String reply = qwenChatService.chat(request.getMessage(), conversationId, thinkMode);
         return AgentResponse.success(reply);
+    }
+
+    /**
+     * 流式对话（SSE），类似豆包逐字输出；LLM 路径为模型真流式，FAQ/思考模式为分块推送。
+     */
+    @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> chatStream(@RequestBody ChatRequest request) {
+        String userId = requireCurrentUserId(request.getUserId());
+        String conversationId = conversationService.requireOwned(userId, request.getConversationId());
+        conversationService.touch(conversationId);
+        boolean thinkMode = Boolean.TRUE.equals(request.getThinkMode());
+        return agentChatStreamService.streamChat(request.getMessage(), conversationId, thinkMode);
     }
 
     /**
